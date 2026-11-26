@@ -102,6 +102,10 @@ func seedAdmin(db *gorm.DB) error {
 
 func bootstrapPasswordHash() (string, error) {
 	password := os.Getenv("WIKE_ADMIN_PASSWORD")
+	if password == "" && demoMode() {
+		// demo 模式未显式指定密码时使用固定演示密码，跳过正式环境的密码策略
+		return utils.PasswordHash(demoAdminPassword)
+	}
 	if password == "" {
 		return "", errors.New("首次初始化或替换旧默认管理员密码必须设置 WIKE_ADMIN_PASSWORD")
 	}
@@ -157,6 +161,11 @@ func (m *AuthController) authenticate(c *gin.Context) {
 	}
 	if err := m.session.Touch(ctx, token, c.ClientIP(), c.Request.UserAgent()); err != nil {
 		m.logger.Warn("记录在线会话失败", zap.Uint("user_id", user.ID), zap.Error(err))
+	}
+
+	// demo 模式在会话校验之后、写入用户ID之前拦截，失效会话仍返回 401，被拒绝的请求也不写操作日志
+	if rejectDemoWrite(c) {
+		return
 	}
 
 	c.Set(userIDKey, user.ID)

@@ -1,5 +1,8 @@
 port: 8888
 development: true
+# demo 演示模式：设为 true 后拒绝所有修改类请求（退出登录除外），统一提示「demo不允许修改」；
+# 首次启动时还会写入一次演示数据（部门、角色、用户、字典、登录和操作日志）。演示用户的密码是随机哈希，不能登录，也不会创建超级管理员
+demo: false
 redis: "192.168.3.2:6379"
 jwt_secret: CHANGE_ME
 token_expire_hours: 24

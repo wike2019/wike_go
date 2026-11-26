@@ -13,6 +13,7 @@ import (
 
 	"github.com/wike2019/server/auth"
 	"github.com/wike2019/server/controller"
+	"github.com/wike2019/server/demodata"
 	"github.com/wike2019/server/geoip"
 	"github.com/wike2019/server/knowledge"
 	"github.com/wike2019/server/monitor"
@@ -27,6 +28,8 @@ func main() {
 	httpStats := monitor.NewHTTPRecorder()
 	g.GlobalUse(httpStats.Middleware(), kernel.CustomRecover(g))
 	g.Supply(httpStats)
+	// demo: true 时在迁移完成后写入一次演示数据，写请求的拒绝见 controller/demo.go
+	g.Invokes(demodata.Invoke)
 
 	g.Provide(
 		config.Config,

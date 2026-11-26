@@ -5,6 +5,7 @@ import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 import { Grid, Key, Lock, User } from '@element-plus/icons-vue'
 import { useUserStore } from '@/stores/user'
 import type { LoginForm, LoginVerify } from '@/types/auth'
+import { demoAccount } from '@/utils/demo'
 
 const RESEND_SECONDS = 60
 
@@ -14,7 +15,9 @@ const userStore = useUserStore()
 
 const formRef = ref<FormInstance>()
 const loading = ref(false)
-const form = reactive<LoginForm>({ username: '', password: '' })
+// demo 构建下预填并展示演示账号，其他构建为 null，表单保持为空
+const demo = demoAccount()
+const form = reactive<LoginForm>({ username: demo?.username ?? '', password: demo?.password ?? '' })
 const rules: FormRules<LoginForm> = {
   username: [{ required: true, message: '请输入用户名', trigger: 'blur' }],
   password: [{ required: true, message: '请输入密码', trigger: 'blur' }],
@@ -147,6 +150,11 @@ onBeforeUnmount(stopResendCountdown)
         </el-form-item>
         <el-button type="primary" class="login-btn" :loading="loading" @click="handleLogin">登 录</el-button>
       </el-form>
+      <div v-if="demo && !verify" class="demo-tip">
+        <div class="demo-tip-title">演示账号（只读，不允许修改数据）</div>
+        <div>用户名：<b>{{ demo.username }}</b></div>
+        <div>密　码：<b>{{ demo.password }}</b></div>
+      </div>
     </div>
   </div>
 </template>
@@ -192,5 +200,20 @@ onBeforeUnmount(stopResendCountdown)
 .login-back {
   display: block;
   margin: 12px auto 0;
+}
+
+.demo-tip {
+  margin-top: 20px;
+  padding: 10px 14px;
+  font-size: 13px;
+  line-height: 1.8;
+  color: var(--el-text-color-regular);
+  background: var(--el-color-primary-light-9);
+  border-radius: 8px;
+}
+
+.demo-tip-title {
+  font-weight: 600;
+  color: var(--el-color-primary);
 }
 </style>

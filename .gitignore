@@ -1,0 +1,25 @@
+
+# added before first push: secrets, databases, deps, tool dirs
+.env
+.env.*
+!.env.example
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+*.key
+*.pem
+*.secret
+.omc/
+.cursor/
+node_modules/
+.venv/
+__pycache__/
+.DS_Store
+*.bak
+*.bak-*
+*.db.bak*
+server/config.yaml
+server/logs/
+*.log

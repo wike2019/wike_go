@@ -1,0 +1,17 @@
+# 服务器监控使用的 TDengine，部署在 192.168.3.2：docker compose up -d
+services:
+  tdengine:
+    image: tdengine/tdengine:latest
+    container_name: tdengine
+    # TDengine 以主机名标识节点，改动后已有数据可能无法启动
+    hostname: tdengine
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Shanghai
+    ports:
+      - "6030:6030" # 原生客户端，只用 WebSocket 时可去掉
+      - "6041:6041" # taosAdapter REST/WebSocket，wike 后端经此写入和查询
+      - "6060:6060" # taos-explorer 网页管理界面，可选
+    volumes:
+      - /data/tdengine/data:/var/lib/taos
+      - /data/tdengine/log:/var/log/taos

@@ -1,0 +1,97 @@
+port: 8888
+development: true
+redis: "192.168.3.2:6379"
+jwt_secret: CHANGE_ME
+token_expire_hours: 24
+# 第三方组件都有 enabled 开关：设为 false 时不连接该组件，依赖它的功能和监控页提示修改配置；未写 enabled 时视为启用。
+# Redis 用于登录会话，不能关闭
+# 新增业务的数据库，注入 *kernel.BizDb 使用，库需提前创建；关闭后 SQL 导出的查询、知识库不可用。
+# 核心数据（用户、角色、菜单、部门、字典、设置、日志、告警、定时任务、API 等）仍在 ./db/core.db 的 SQLite
+mysql:
+  enabled: true
+  host: "192.168.3.2"
+  port: 3307
+  user: "root"
+  password: CHANGE_ME
+  database: "kf_vue"
+  max_open_conns: 50
+  max_idle_conns: 10
+  conn_max_lifetime: 1h
+# 大模型聊天：单次回复的最长等待。反向代理需关闭响应缓冲并放宽读超时，否则流式输出会被截断
+ai_chat:
+  timeout: 5m
+# SQL 模板导出：在上面的业务 MySQL 上以只读事务执行，建议 mysql 使用只读账号；超时或结果超过 max_rows 行时报错
+sql_export:
+  timeout: 5m
+  max_rows: 200000
+# 视频会议 ICE 服务器，未配置时使用公共 STUN；跨公网、对称 NAT 或公司防火墙下需要自建 TURN（如 coturn）
+meeting:
+  ice_servers:
+    - urls: ["stun:47.113.186.5:3478"]
+    - urls: ["turn:47.113.186.5:3478?transport=udp",
+             "turn:47.113.186.5:3478?transport=tcp"]
+      username: "myuser"
+      credential: CHANGE_ME
+# 服务器监控：指标写入 TDengine（经 taosAdapter 的 WebSocket 端口 6041），不可用时仅丢弃历史数据，不影响业务
+monitor:
+  enabled: true
+  interval: 15s
+  tdengine:
+    enabled: true               # 关闭后监控大盘提示修改配置，告警仍按内存中的采集数据评估
+    dsn: CHANGE_ME
+    database: wike_monitor
+    keep_days: 30
+  # PostgreSQL 监控：只读取统计视图，不写数据；enabled 设为 false 即不监控。非超级用户需授予 pg_monitor 角色
+  postgres:
+    enabled: true
+    host: "192.168.3.2"
+    port: 5432
+    user: "postgres"
+    password: CHANGE_ME
+    database: "zai_base"
+    sslmode: disable
+  # Milvus 监控：连接信息和开关取自顶层 milvus，milvus.enabled 为 false 时不监控；请求量、延迟和资源指标读取 Milvus 的 /metrics（免认证），
+  # 未填写时为 milvus.address 的主机加 9091 端口，集群部署时填 Proxy 节点的地址
+  milvus:
+    metrics_address: "192.168.3.2:9091"
+  # Elasticsearch 监控（兼容 OpenSearch）：只调用 _cluster、_nodes、_cat 等只读接口，enabled 设为 false 即不监控；
+  # address 可写 host:port 或 https://host:port。开启安全认证时填账号密码或 api_key（二选一），账号需有 monitor 集群权限和全部索引的 monitor 权限
+  elasticsearch:
+    enabled: true
+    address: "http://192.168.3.2:9200"
+    username: ""
+    password: CHANGE_ME
+    api_key: CHANGE_ME
+    insecure_skip_verify: false # https 使用自签证书时设为 true
+# Milvus 向量数据库：需在 Milvus 的 user.yaml 中开启 common.security.authorizationEnabled: true 后账号密码才生效
+milvus:
+  enabled: true                 # 关闭后知识库不可用，也不监控 Milvus
+  address: "192.168.3.2:19530"
+  username: "root"
+  password: CHANGE_ME
+  database: "default"
+# 知识库全文检索（BM25）：需安装 IK 分词插件（analysis-ik），删除 address 时只走向量召回；账号密码或 api_key 二选一
+elasticsearch:
+  enabled: true                 # 关闭后知识库只走向量召回
+  address: "http://192.168.3.2:9200"
+  username: ""
+  password: CHANGE_ME
+  api_key: CHANGE_ME
+  insecure_skip_verify: false
+# 知识库（RAG）：向量写入上面的 milvus，全文写入 elasticsearch，文档与切片存业务 MySQL
+knowledge:
+  storage_dir: "./data/knowledge"   # 原始文件与图片的存放目录
+  image_secret: CHANGE_ME
+  image_url_ttl: 2h                 # 签名图片链接的有效期
+  max_md_bytes: 10485760            # 单个 md 上限 10MB
+  max_zip_bytes: 104857600          # 单个 zip 上限 100MB，也是上传接口的请求体上限
+  max_unzip_bytes: 524288000        # zip 解压后总大小上限 500MB
+  max_zip_entries: 2000
+  max_image_bytes: 10485760         # 单张图片上限 10MB
+  max_images_per_doc: 200
+  embed_batch: 10                   # 每次调用嵌入模型的文本条数，百炼 text-embedding-v4 上限为 10
+  vision_concurrency: 3             # 同时识别图片的数量
+  workers: 2                        # 后台索引任务并发数
+  collection_prefix: "wike_kb_chunks"
+  es_index: "wike_kb_chunks"
+  keep_versions: 5                  # 每篇文档保留的历史版本数

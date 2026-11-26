@@ -64,6 +64,21 @@ func seedAdmin(db *gorm.DB) error {
 	if len(admins) > 0 {
 		return db.Transaction(func(tx *gorm.DB) error {
 			for _, admin := range admins {
+				if demoMode() && os.Getenv("WIKE_ADMIN_PASSWORD") == "" {
+					// demo 模式未显式指定密码：admin 的密码不是演示密码就重置并使旧会话失效；已经是时不动，避免重启踢掉已登录的人
+					if utils.PasswordVerify(demoAdminPassword, admin.Password) {
+						continue
+					}
+					hash, err := utils.PasswordHash(demoAdminPassword)
+					if err != nil {
+						return err
+					}
+					if err := tx.Model(&model.User{}).Where("id = ?", admin.ID).
+						Updates(map[string]any{"password": hash, "session_version": gorm.Expr("session_version + 1")}).Error; err != nil {
+						return err
+					}
+					continue
+				}
 				if !utils.PasswordVerify(defaultAdminPassword, admin.Password) {
 					continue
 				}

@@ -88,7 +88,7 @@ func TestSeedAdminDemoReplacesLegacyDefaultPassword(t *testing.T) {
 	}
 }
 
-func TestSeedAdminDemoKeepsCustomAdminPassword(t *testing.T) {
+func TestSeedAdminDemoResetsCustomAdminPassword(t *testing.T) {
 	db := newDemoAdminDB(t)
 	hash, err := utils.PasswordHash(testAdminPassword)
 	if err != nil {
@@ -102,7 +102,44 @@ func TestSeedAdminDemoKeepsCustomAdminPassword(t *testing.T) {
 	if err := seedAdmin(db); err != nil {
 		t.Fatal(err)
 	}
+	u := loadAdmin(t, db)
+	if !utils.PasswordVerify(demoAdminPassword, u.Password) {
+		t.Fatal("demo 模式下 admin 的自定义密码应被重置为 admin888")
+	}
+	if u.SessionVersion == 0 {
+		t.Fatal("重置密码后应使旧会话失效")
+	}
+}
+
+func TestSeedAdminDemoResetIsStable(t *testing.T) {
+	db := newDemoAdminDB(t)
+	enableDemoMode(t)
+	t.Setenv("WIKE_ADMIN_PASSWORD", "")
+	for i := 0; i < 2; i++ {
+		if err := seedAdmin(db); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if u := loadAdmin(t, db); u.SessionVersion != 0 {
+		t.Fatalf("密码已是 admin888 时重启不应使会话失效，得到 session_version=%d", u.SessionVersion)
+	}
+}
+
+func TestSeedAdminDemoEnvKeepsCustomPassword(t *testing.T) {
+	db := newDemoAdminDB(t)
+	hash, err := utils.PasswordHash(testAdminPassword)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Create(&model.User{Username: "admin", Password: hash, Enabled: true, IsAdmin: true}).Error; err != nil {
+		t.Fatal(err)
+	}
+	enableDemoMode(t)
+	t.Setenv("WIKE_ADMIN_PASSWORD", "Another-Pass123")
+	if err := seedAdmin(db); err != nil {
+		t.Fatal(err)
+	}
 	if u := loadAdmin(t, db); !utils.PasswordVerify(testAdminPassword, u.Password) {
-		t.Fatal("已有自定义密码的管理员不应被 demo 模式改动")
+		t.Fatal("显式设置了 WIKE_ADMIN_PASSWORD 时，已有自定义密码的管理员不应被重置")
 	}
 }
